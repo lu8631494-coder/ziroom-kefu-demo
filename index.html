@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>客服下单演示台</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 布局：顶栏 + 左侧下单表单 / 右侧我的任务，窄屏上下堆叠；配色沿用客服任务台的深绿 */
+:root {
+  --bg: #f4f7f5;
+  --paper: #ffffff;
+  --ink: #182a23;
+  --muted: #586b61;
+  --line: #dbe5de;
+  --wash: #ecf4ef;
+  --green: #176347;
+  --deep: #103b2e;
+  --on-green: #ffffff;
+  --good: #1d7a4f;
+  --good-bg: #e3f3ea;
+  --warn: #9a5b00;
+  --warn-bg: #fdf1dc;
+  --bad: #b23a2e;
+  --bad-bg: #fbe7e4;
+  --info: #285f9e;
+  --info-bg: #e5eef9;
+  --shadow: 0 1px 2px rgba(21,52,33,.05), 0 4px 14px rgba(21,52,33,.05);
+  --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1714; --paper: #16211c; --ink: #e3ece7; --muted: #9db0a6; --line: #2a3a33; --wash: #1b2a23;
+    --green: #4fb487; --deep: #bfe6d3; --on-green: #08130e;
+    --good: #6ccf9c; --good-bg: #173326; --warn: #e8b25a; --warn-bg: #352812; --bad: #f08a7e; --bad-bg: #3a1c18;
+    --info: #8db8ec; --info-bg: #182a3e; --shadow: 0 1px 2px rgba(0,0,0,.3);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1714; --paper: #16211c; --ink: #e3ece7; --muted: #9db0a6; --line: #2a3a33; --wash: #1b2a23;
+  --green: #4fb487; --deep: #bfe6d3; --on-green: #08130e;
+  --good: #6ccf9c; --good-bg: #173326; --warn: #e8b25a; --warn-bg: #352812; --bad: #f08a7e; --bad-bg: #3a1c18;
+  --info: #8db8ec; --info-bg: #182a3e; --shadow: 0 1px 2px rgba(0,0,0,.3);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.55; }
+h1, h2, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.top { background: var(--paper); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-block: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.mark { width: 34px; height: 34px; border-radius: 8px; background: var(--green); color: var(--on-green); display: grid; place-items: center; font-weight: 700; letter-spacing: .02em; font-size: 13px; }
+.brand strong { display: block; font-size: 15px; }
+.brand small { color: var(--muted); font-size: 12px; }
+.demo-pill { padding: 2px 10px; border-radius: 99px; background: var(--warn-bg); color: var(--warn); font-size: 12px; font-weight: 600; }
+.scenario { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.scenario span { color: var(--muted); font-size: 13px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.seg button { border: 0; background: transparent; padding: 6px 12px; font-size: 13px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--green); color: var(--on-green); font-weight: 600; }
+
+.banner { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: var(--info-bg); color: var(--info); font-size: 13px; }
+.page-head { padding-block: 20px 14px; }
+.page-head h1 { font-size: 26px; letter-spacing: -.02em; text-wrap: balance; }
+.page-head p { color: var(--muted); margin-top: 4px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; align-items: start; padding-bottom: 40px; }
+@media (max-width: 880px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; }
+.card-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.card-head h2 { font-size: 16px; }
+.card-head p { color: var(--muted); font-size: 12px; }
+.card-body { padding: 16px 18px; display: grid; gap: 14px; }
+.card-foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.section-title { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.full { grid-column: 1 / -1; }
+@media (max-width: 520px) { .fields { grid-template-columns: 1fr; } }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field > span, legend { font-size: 13px; color: var(--muted); }
+input, select, textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--paper); }
+textarea { resize: vertical; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--bad); }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.hint { font-size: 12px; color: var(--muted); }
+.err { font-size: 12px; color: var(--bad); }
+
+.picker { position: relative; }
+.suggest { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); max-height: 240px; overflow: auto; }
+.suggest button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 12px; }
+.suggest button:hover, .suggest button:focus-visible { background: var(--wash); }
+.suggest small { display: block; color: var(--muted); font-size: 12px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.b-good { background: var(--good-bg); color: var(--good); }
+.b-warn { background: var(--warn-bg); color: var(--warn); }
+.b-bad { background: var(--bad-bg); color: var(--bad); }
+.b-info { background: var(--info-bg); color: var(--info); }
+.b-mute { background: var(--wash); color: var(--muted); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 7px 12px; font-size: 13px; }
+.chip[aria-pressed="true"] { border-color: var(--green); background: var(--wash); color: var(--green); font-weight: 600; }
+.dates { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.date { flex: 0 0 auto; min-width: 62px; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 8px; text-align: center; line-height: 1.3; }
+.date small { display: block; color: var(--muted); font-size: 11px; }
+.date[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: var(--on-green); }
+.date[aria-pressed="true"] small { color: inherit; opacity: .85; }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.time { border: 1px solid var(--line); background: var(--paper); border-radius: 6px; padding: 6px 0; font-size: 13px; }
+.time[aria-pressed="true"] { border-color: var(--green); background: var(--wash); color: var(--green); font-weight: 700; }
+
+.button { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 8px 16px; font-weight: 600; }
+.button.primary { background: var(--green); border-color: var(--green); color: var(--on-green); }
+.button.slim { padding: 5px 12px; font-size: 13px; }
+.button.text { border-color: transparent; background: transparent; color: var(--green); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.notice { border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.notice.warn { background: var(--warn-bg); color: var(--warn); }
+.notice.good { background: var(--good-bg); color: var(--good); }
+.notice.info { background: var(--info-bg); color: var(--info); }
+.notice strong { font-size: 14px; }
+.notice p { color: var(--ink); font-size: 13px; }
+
+.capacity { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.capacity-head { padding: 10px 14px; background: var(--wash); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cap-days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .cap-days { grid-template-columns: 1fr; } }
+.cap-day { padding: 10px 12px; border-top: 1px solid var(--line); display: grid; gap: 6px; align-content: start; }
+.cap-day + .cap-day { border-left: 1px solid var(--line); }
+@media (max-width: 520px) { .cap-day + .cap-day { border-left: 0; } }
+.cap-day h4 { margin: 0; font-size: 13px; display: flex; justify-content: space-between; }
+.cap-slots { display: flex; flex-wrap: wrap; gap: 4px; }
+.cap-slots button { border: 1px solid var(--line); background: var(--paper); border-radius: 5px; padding: 2px 6px; font-size: 12px; }
+.cap-slots button:hover { border-color: var(--green); color: var(--green); }
+.loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 14px; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--green); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.task-list { display: grid; }
+.task { padding: 12px 18px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.task:last-child { border-bottom: 0; }
+.task.fresh { animation: flash 1.6s ease-out; }
+@keyframes flash { from { background: var(--wash); } to { background: transparent; } }
+.task-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.task-top strong { font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-meta { color: var(--muted); font-size: 12px; }
+.task-result { font-size: 13px; }
+.order-no { font-family: var(--mono); font-weight: 600; color: var(--good); }
+.progress { height: 4px; border-radius: 4px; background: var(--wash); overflow: hidden; }
+.progress i { display: block; height: 100%; width: 35%; background: var(--green); border-radius: 4px; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.empty { padding: 24px 18px; color: var(--muted); text-align: center; }
+
+dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(520px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+dialog::backdrop { background: rgba(10,25,18,.45); }
+.dlg-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+.dlg-head h3 { font-size: 16px; }
+.dlg-body { padding: 16px 18px; display: grid; gap: 12px; }
+.kv { display: grid; grid-template-columns: 76px 1fr; gap: 6px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.timeline li { display: grid; grid-template-columns: 60px 1fr; gap: 10px; font-size: 13px; }
+.timeline time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.choice { display: grid; gap: 8px; }
+.choice button { text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); padding: 10px 12px; }
+.choice button:hover { border-color: var(--green); }
+.choice small { display: block; color: var(--muted); font-size: 12px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--deep); color: var(--paper); padding: 10px 18px; border-radius: 10px; font-size: 13px; z-index: 20; max-width: calc(100vw - 32px); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="mark" aria-hidden="true">ZR</span><div><strong>自如家服 · 客服任务台</strong><small>客服账号：演示客服</small></div></div>
+    <span class="demo-pill">演示版 · 不会真实下单</span>
+    <div class="scenario">
+      <span id="scenarioLabel">下一单的结果</span>
+      <div class="seg" role="group" aria-labelledby="scenarioLabel">
+        <button type="button" data-scenario="ok" aria-pressed="true">正常下单</button>
+        <button type="button" data-scenario="full">原时段约满</button>
+        <button type="button" data-scenario="addr">小区需确认</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="banner">这是给评委体验的演示页，展示客服在任务台下单时看到的页面和反馈。后台在自如 App 里的操作不展示，结果按右上角选的场景返回，等待时间按实测压缩。</p>
+  <div class="page-head"><h1>新建下单任务</h1><p>填写客户预约信息，提交后在右侧「我的任务」跟进结果。表单已填好一组示例，可以直接提交。</p></div>
+
+  <div class="grid">
+    <form class="card" id="form" novalidate autocomplete="off">
+      <div class="card-head"><h2>预约信息</h2><p>带 * 为必填</p></div>
+      <div class="card-body">
+        <div class="section-title">服务地址与联系信息</div>
+        <div class="fields">
+          <label class="field"><span>城市 *</span><select id="city" name="city"></select></label>
+          <div class="field picker">
+            <label class="field"><span>小区名称 *</span><input id="community" name="community" placeholder="输入小区名，选择标准地址"></label>
+            <div class="suggest" id="suggest" role="listbox" hidden></div>
+            <span class="hint" id="communityHint"></span>
+          </div>
+          <label class="field full"><span>详细地址 *</span><textarea id="address" name="address" rows="2" placeholder="区县、小区、楼栋和门牌号"></textarea><span class="err" id="addressErr" hidden></span></label>
+          <label class="field full"><span>联系电话 *</span><input id="phone" name="phone" inputmode="numeric" maxlength="11" placeholder="11 位手机号"><span class="err" id="phoneErr" hidden></span></label>
+        </div>
+
+        <div class="section-title">服务项目</div>
+        <div class="chips" id="services" role="group" aria-label="服务项目"></div>
+
+        <div class="section-title">上门时间</div>
+        <div class="dates" id="dates" role="group" aria-label="上门日期"></div>
+        <div class="times" id="times" role="group" aria-label="上门时间"></div>
+        <span class="err" id="slotErr" hidden></span>
+
+        <div class="section-title">渠道订单</div>
+        <div class="fields">
+          <label class="field"><span>渠道</span><select id="channel"><option>京东</option><option>美团</option></select></label>
+          <label class="field"><span>订单编号 *</span><input id="orderNo" inputmode="numeric" maxlength="40" placeholder="纯数字"><span class="err" id="orderErr" hidden></span></label>
+        </div>
+
+        <div id="feedback" aria-live="polite"></div>
+      </div>
+      <div class="card-foot">
+        <span class="hint">客户还没定时间？先点「产能查询」看三天可约时段。</span>
+        <div class="actions">
+          <button class="button" type="button" id="capacityBtn">产能查询</button>
+          <button class="button primary" type="submit" id="submitBtn">预约下单 ↗</button>
+        </div>
+      </div>
+    </form>
+
+    <section class="card" aria-labelledby="tasksTitle">
+      <div class="card-head"><h2 id="tasksTitle">我的任务</h2><p id="taskSummary" class="num"></p></div>
+      <div class="task-list" id="tasks"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg"><div id="dlgContent"></div></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+
+  // 与正式任务台一致的服务目录和城市
+  const halfHour = last => Array.from({ length: (last - 8) * 2 + 1 }, (_, i) => `${pad(8 + Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
+  const SERVICES = [
+    { id: 'c2', label: '日常保洁 2 小时', slots: halfHour(19), price: 120 },
+    { id: 'c3', label: '日常保洁 3 小时', slots: halfHour(19), price: 180 },
+    { id: 'c4', label: '日常保洁 4 小时', slots: halfHour(17), price: 240 },
+    { id: 'bath', label: '卫生间深度保洁', slots: ['08:00', '13:00'], price: 199 },
+  ];
+  const CITIES = ['北京', '上海', '杭州', '南京', '广州', '武汉', '深圳', '成都', '天津'];
+  const COMMUNITIES = {
+    北京: [['望京西园三区', '朝阳区'], ['望京花园', '朝阳区'], ['回龙观龙泽苑', '昌平区'], ['天通苑东一区', '昌平区'], ['世纪城晴波园', '海淀区'], ['双井富力城', '朝阳区']],
+    上海: [['中远两湾城', '普陀区'], ['仁恒河滨城', '浦东新区'], ['古北国际花园', '长宁区']],
+    杭州: [['金地自在城', '拱墅区'], ['滨江金色海岸', '滨江区']],
+    南京: [['苏宁睿城', '雨花台区'], ['托乐嘉', '江宁区']],
+    广州: [['祈福新村', '番禺区'], ['珠江新城华穗', '天河区']],
+    武汉: [['万科城市花园', '洪山区'], ['百步亭花园', '江岸区']],
+    深圳: [['百仕达花园', '罗湖区'], ['桃源村', '南山区']],
+    成都: [['蓝光coco金沙', '青羊区'], ['棕北小区', '武侯区']],
+    天津: [['梅江碧水园', '西青区'], ['万科假日风景', '河西区']],
+  };
+
+  // 日期：从明天开始 7 天
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const dayAt = i => { const d = new Date(today); d.setDate(d.getDate() + i); return d; };
+  const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const WEEK = '日一二三四五六';
+  const label = k => { const d = new Date(k + 'T00:00'); return `${d.getMonth() + 1}月${d.getDate()}日 周${WEEK[d.getDay()]}`; };
+  const DAYS = Array.from({ length: 7 }, (_, i) => key(dayAt(i + 1)));
+
+  // 用日期+时段算一个固定的「约满」标记，保证同一时段每次看都一样
+  const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  const isFull = (day, slot, svc) => hash(day + slot + svc) % 5 === 0;
+
+  const state = {
+    scenario: 'ok',
+    city: '北京', community: '望京西园三区', district: '朝阳区', standard: true,
+    service: 'c2', day: DAYS[0], slot: '10:00',
+    tasks: [],
+  };
+
+  // 示例任务：两条已完成、一条待处理
+  const now = Date.now();
+  state.tasks = [
+    { id: 'T-1042', community: '世纪城晴波园', city: '北京', address: '北京市海淀区世纪城晴波园 6 号楼 1 单元 902', phone: '13900011234', service: 'c3', day: DAYS[1], slot: '14:00', channel: '京东', orderNo: '30214587731', status: 'done', zr: 'ZR2612140396', secs: 31.4, created: now - 46 * 60000, sample: true },
+    { id: 'T-1041', community: '回龙观龙泽苑', city: '北京', address: '北京市昌平区回龙观龙泽苑西区 12 号楼 3 单元 501', phone: '13700025678', service: 'bath', day: DAYS[0], slot: '08:00', channel: '美团', orderNo: '88120035610', status: 'full', created: now - 71 * 60000, sample: true },
+    { id: 'T-1040', community: '双井富力城', city: '北京', address: '北京市朝阳区双井富力城 B 区 3 号楼 1803', phone: '18600039876', service: 'c2', day: DAYS[0], slot: '09:30', channel: '京东', orderNo: '30214551209', status: 'done', zr: 'ZR2612140217', secs: 26.8, created: now - 95 * 60000, sample: true },
+  ];
+  let seq = 1043;
+
+  const svc = id => SERVICES.find(s => s.id === id);
+  const maskPhone = p => p.length === 11 ? `${p.slice(0, 3)}****${p.slice(7)}` : p;
+  const clock = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  const toast = msg => { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); };
+
+  // ---------- 表单渲染 ----------
+  $('#city').innerHTML = CITIES.map(c => `<option${c === state.city ? ' selected' : ''}>${c}</option>`).join('');
+  $('#community').value = state.community;
+  $('#address').value = '北京市朝阳区望京西园三区 312 号楼 2 单元 1101';
+  $('#phone').value = '13812345678';
+  $('#orderNo').value = '30214592263';
+
+  function renderCommunityHint() {
+    $('#communityHint').innerHTML = state.standard
+      ? `<span class="badge b-good">已选标准地址</span> ${esc(state.city)} · ${esc(state.district)}`
+      : '可从联想中选择标准地址，也可以直接手动填写。';
+  }
+  function renderServices() {
+    $('#services').innerHTML = SERVICES.map(s => `<button type="button" class="chip" data-svc="${s.id}" aria-pressed="${s.id === state.service}">${s.label}</button>`).join('');
+  }
+  function renderDates() {
+    $('#dates').innerHTML = DAYS.map((k, i) => {
+      const d = new Date(k + 'T00:00');
+      return `<button type="button" class="date num" data-day="${k}" aria-pressed="${k === state.day}">${i === 0 ? '明天' : '周' + WEEK[d.getDay()]}<small>${d.getMonth() + 1}/${d.getDate()}</small></button>`;
+    }).join('');
+  }
+  function renderTimes() {
+    const s = svc(state.service);
+    if (!s.slots.includes(state.slot)) state.slot = '';
+    $('#times').innerHTML = s.slots.map(t => `<button type="button" class="time num" data-slot="${t}" aria-pressed="${t === state.slot}">${t}</button>`).join('');
+  }
+  function renderForm() { renderCommunityHint(); renderServices(); renderDates(); renderTimes(); }
+
+  // ---------- 地址联想 ----------
+  let suggestTimer;
+  $('#community').addEventListener('input', e => {
+    state.standard = false; state.community = e.target.value.trim(); renderCommunityHint();
+    clearTimeout(suggestTimer);
+    const kw = state.community;
+    if (kw.length < 1) { $('#suggest').hidden = true; return; }
+    suggestTimer = setTimeout(() => {
+      const list = (COMMUNITIES[state.city] || []).filter(([n]) => n.includes(kw) || kw.includes(n.slice(0, 2)));
+      const box = $('#suggest');
+      box.innerHTML = list.length
+        ? list.map(([n, d]) => `<button type="button" role="option" data-pick="${esc(n)}" data-district="${esc(d)}">${esc(n)}<small>${esc(state.city)} · ${esc(d)}</small></button>`).join('')
+        : `<div class="hint" style="padding:10px 12px">没有找到匹配的标准地址，可以继续手动填写。</div>`;
+      box.hidden = false;
+    }, 250);
+  });
+  $('#suggest').addEventListener('click', e => {
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    state.community = b.dataset.pick; state.district = b.dataset.district; state.standard = true;
+    $('#community').value = state.community; $('#suggest').hidden = true;
+    const addr = $('#address');
+    if (!addr.value.includes(state.community)) addr.value = `${state.city}市${state.district}${state.community} `;
+    renderCommunityHint(); addr.focus();
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.picker')) $('#suggest').hidden = true; });
+  $('#city').addEventListener('change', e => { state.city = e.target.value; state.standard = false; state.community = ''; $('#community').value = ''; renderCommunityHint(); });
+
+  // ---------- 服务、日期、时段 ----------
+  $('#services').addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (!b) return; state.service = b.dataset.svc; renderServices(); renderTimes(); });
+  $('#dates').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (!b) return; state.day = b.dataset.day; renderDates(); });
+  $('#times').addEventListener('click', e => { const b = e.target.closest('[data-slot]'); if (!b) return; state.slot = b.dataset.slot; renderTimes(); $('#slotErr').hidden = true; });
+
+  // ---------- 场景切换 ----------
+  document.querySelectorAll('[data-scenario]').forEach(b => b.addEventListener('click', () => {
+    state.scenario = b.dataset.scenario;
+    document.querySelectorAll('[data-scenario]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    toast(`下一单将按「${b.textContent}」返回结果`);
+  }));
+
+  // ---------- 校验 ----------
+  function showErr(id, inputId, msg) {
+    const el = $(id); el.textContent = msg || ''; el.hidden = !msg;
+    if (inputId) $(inputId).setAttribute('aria-invalid', msg ? 'true' : 'false');
+    return !msg;
+  }
+  function validate(forBooking) {
+    const address = $('#address').value.trim(), phone = $('#phone').value.trim(), orderNo = $('#orderNo').value.trim();
+    let ok = true;
+    if (!state.community || state.community.length < 2) { ok = false; $('#communityHint').innerHTML = '<span class="err">请填写小区名称</span>'; $('#community').setAttribute('aria-invalid', 'true'); }
+    else $('#community').setAttribute('aria-invalid', 'false');
+    ok = showErr('#addressErr', '#address', address.length < 8 ? '详细地址至少 8 个字，需写到楼栋和门牌号' : '') && ok;
+    ok = showErr('#phoneErr', '#phone', /^1[3-9]\d{9}$/.test(phone) ? '' : '请填写 11 位手机号') && ok;
+    if (forBooking) {
+      ok = showErr('#slotErr', null, state.slot ? '' : '请选择上门时间') && ok;
+      ok = showErr('#orderErr', '#orderNo', /^\d{1,40}$/.test(orderNo) ? '' : '渠道订单编号为纯数字，会付款的单必填') && ok;
+    }
+    return ok ? { address, phone, orderNo } : null;
+  }
+
+  // ---------- 产能查询 ----------
+  $('#capacityBtn').addEventListener('click', () => {
+    const v = validate(false);
+    if (!v) { toast('请先补全地址和电话，再查询产能'); return; }
+    const center = state.day, s = svc(state.service);
+    const i = DAYS.indexOf(center);
+    const days = [DAYS[Math.max(0, i - 1)], DAYS[Math.max(0, i - 1) + 1], DAYS[Math.max(0, i - 1) + 2]];
+    const fb = $('#feedback');
+    fb.innerHTML = `<div class="capacity"><div class="loading"><span class="spin"></span>正在查询 ${esc(state.community)} 附近三天的可约时段，约需 5 秒（实测约 47 秒）…</div></div>`;
+    $('#capacityBtn').disabled = true;
+    setTimeout(() => {
+      $('#capacityBtn').disabled = false;
+      const cols = days.map(d => {
+        const free = s.slots.filter(t => !isFull(d, t, s.id) && !(state.scenario === 'full' && d === center && hash(t) % 2));
+        return `<div class="cap-day"><h4><span>${label(d)}</span><span class="badge ${free.length ? 'b-good' : 'b-bad'} num">${free.length ? free.length + ' 个可约' : '已约满'}</span></h4>
+          <div class="cap-slots">${free.map(t => `<button type="button" data-cap-day="${d}" data-cap-slot="${t}" class="num">${t}</button>`).join('') || '<span class="hint">当天没有可约时段</span>'}</div></div>`;
+      }).join('');
+      fb.innerHTML = `<div class="capacity"><div class="capacity-head"><strong>${esc(state.community)} · ${esc(s.label)}</strong><span class="hint">点任一时段即可转为预约下单</span></div><div class="cap-days">${cols}</div></div>`;
+    }, 2600);
+  });
+  $('#feedback').addEventListener('click', e => {
+    const b = e.target.closest('[data-cap-slot]');
+    if (b) {
+      state.day = b.dataset.capDay; state.slot = b.dataset.capSlot; renderDates(); renderTimes();
+      $('#feedback').innerHTML = `<div class="notice info"><strong>已转为预约下单</strong><p>已带入 ${label(state.day)} ${state.slot}，地址和电话沿用。请和客户确认时间，核对渠道订单编号后点「预约下单」。</p></div>`;
+      $('#orderNo').focus();
+      return;
+    }
+    const go = e.target.closest('[data-force]');
+    if (go) { submit(true); return; }
+    const cancel = e.target.closest('[data-cancel-dup]');
+    if (cancel) $('#feedback').innerHTML = '';
+  });
+
+  // ---------- 预约下单 ----------
+  $('#form').addEventListener('submit', e => { e.preventDefault(); submit(false); });
+  function submit(force) {
+    const v = validate(true);
+    if (!v) { toast('还有必填项没填好，已标红'); return; }
+    // 重复预约提醒：同一电话 + 同一天 + 同一服务
+    const dup = state.tasks.find(t => t.phone === v.phone && t.day === state.day && t.service === state.service && t.status !== 'cancel');
+    if (dup && !force) {
+      $('#feedback').innerHTML = `<div class="notice warn"><strong>可能是重复预约</strong><p>任务 ${dup.id} 已为尾号 ${v.phone.slice(-4)} 预约了 ${label(dup.day)} 的「${esc(svc(dup.service).label)}」。请先核对原单，确认客户要再约一单再提交。</p>
+        <div class="actions"><button type="button" class="button slim" data-cancel-dup>先不提交</button><button type="button" class="button slim primary" data-force>确认再约一单</button></div></div>`;
+      return;
+    }
+    const task = {
+      id: `T-${seq++}`, community: state.community, city: state.city, address: v.address, phone: v.phone,
+      service: state.service, day: state.day, slot: state.slot, channel: $('#channel').value, orderNo: v.orderNo,
+      status: 'queued', scenario: state.scenario, created: Date.now(), events: [], fresh: true,
+    };
+    log(task, '客服提交预约');
+    state.tasks.unshift(task);
+    $('#feedback').innerHTML = `<div class="notice good"><strong>已提交 ${task.id}，正在排队</strong><p>${esc(task.community)} · ${label(task.day)} ${task.slot} · ${esc(svc(task.service).label)}。结果会出现在右侧「我的任务」，不用停在这个页面等。</p></div>`;
+    renderTasks();
+    run(task);
+    if (matchMedia('(max-width: 880px)').matches) $('#tasks').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // 换一个渠道单号，方便连续提交
+    $('#orderNo').value = String(30214500000 + Math.floor(Math.random() * 99999));
+  }
+  function log(task, text) { (task.events = task.events || []).push({ t: Date.now(), text }); }
+
+  // 只展示客服看到的状态变化，后台操作不展示
+  function run(task, { resumed = false } = {}) {
+    const start = Date.now();
+    setTimeout(() => {
+      task.status = 'running'; task.fresh = false; log(task, '开始下单'); renderTasks();
+      setTimeout(() => {
+        if (!resumed && task.scenario === 'full') {
+          task.status = 'full';
+          const s = svc(task.service);
+          task.alternatives = s.slots.filter(t => t !== task.slot && !isFull(task.day, t, s.id)).slice(0, 4);
+          log(task, `原时段 ${task.slot} 已约满，未付款，等待客服改约`);
+        } else if (!resumed && task.scenario === 'addr') {
+          task.status = 'addr';
+          task.candidates = [[task.community, '东区'], [task.community, '西区']];
+          log(task, '小区匹配到两个地址，未付款，等待客服确认');
+        } else {
+          task.status = 'done';
+          task.zr = 'ZR' + key(new Date()).slice(2).replace(/-/g, '') + String(Math.floor(1000 + Math.random() * 8999));
+          task.secs = +(22 + Math.random() * 16).toFixed(1);
+          log(task, `下单成功，自如订单号 ${task.zr}`);
+          toast(`${task.id} 已下单，订单号 ${task.zr}`);
+        }
+        renderTasks();
+      }, 3200 + Math.random() * 1400 - (Date.now() - start) + 900);
+    }, 900);
+  }
+
+  // ---------- 任务列表 ----------
+  const STATUS = {
+    queued: ['排队中', 'b-mute'], running: ['下单中', 'b-info'], done: ['已完成', 'b-good'],
+    full: ['待处理 · 约满', 'b-warn'], addr: ['待处理 · 确认小区', 'b-warn'], cancel: ['已取消', 'b-mute'],
+  };
+  function renderTasks() {
+    const list = state.tasks;
+    const done = list.filter(t => t.status === 'done').length, pend = list.filter(t => t.status === 'full' || t.status === 'addr').length;
+    $('#taskSummary').textContent = `共 ${list.length} 单 · 已完成 ${done} · 待处理 ${pend}`;
+    $('#tasks').innerHTML = list.length ? list.map(t => {
+      const [txt, cls] = STATUS[t.status];
+      let result = '';
+      if (t.status === 'done') result = `<div class="task-result">自如订单号 <span class="order-no">${t.zr}</span> <span class="hint num">· 提交到回传 ${t.secs} 秒</span></div>`;
+      if (t.status === 'running' || t.status === 'queued') result = `<div class="progress" aria-hidden="true"><i></i></div>`;
+      if (t.status === 'full') result = `<div class="task-result">原时段已约满，<strong>未付款</strong>。可改约同日其他时段。</div><div class="actions"><button type="button" class="button slim primary" data-handle="${t.id}">去处理</button></div>`;
+      if (t.status === 'addr') result = `<div class="task-result">小区匹配到多个地址，<strong>未付款</strong>。请确认客户所在的小区。</div><div class="actions"><button type="button" class="button slim primary" data-handle="${t.id}">去处理</button></div>`;
+      return `<article class="task${t.fresh ? ' fresh' : ''}">
+        <div class="task-top"><strong>${esc(t.community)} · ${esc(svc(t.service).label)}</strong><span class="badge ${cls}">${txt}</span></div>
+        <div class="task-meta num">${t.id} · ${label(t.day)} ${t.slot} · ${esc(t.channel)} ${esc(t.orderNo)} · ${maskPhone(t.phone)}${t.sample ? ' · 示例' : ''}</div>
+        ${result}
+        <div><button type="button" class="button text slim" data-detail="${t.id}">查看详情 ›</button></div>
+      </article>`;
+    }).join('') : '<p class="empty">还没有任务。填写左侧表单并提交后，任务会出现在这里。</p>';
+  }
+  $('#tasks').addEventListener('click', e => {
+    const h = e.target.closest('[data-handle]'); if (h) return openHandle(find(h.dataset.handle));
+    const d = e.target.closest('[data-detail]'); if (d) return openDetail(find(d.dataset.detail));
+  });
+  const find = id => state.tasks.find(t => t.id === id);
+
+  // ---------- 弹窗 ----------
+  const dlg = $('#dlg');
+  function openDialog(title, body) {
+    $('#dlgContent').innerHTML = `<div class="dlg-head"><h3>${title}</h3><button type="button" class="button slim" data-close aria-label="关闭">关闭</button></div><div class="dlg-body">${body}</div>`;
+    dlg.showModal();
+  }
+  dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+
+  function openDetail(t) {
+    const [txt, cls] = STATUS[t.status];
+    const events = (t.events && t.events.length ? t.events : [{ t: t.created, text: '客服提交预约' }, ...(t.status === 'done' ? [{ t: t.created + t.secs * 1000, text: `下单成功，自如订单号 ${t.zr}` }] : t.status === 'full' ? [{ t: t.created + 40000, text: `原时段 ${t.slot} 已约满，未付款，等待客服改约` }] : [])]);
+    openDialog(`${t.id} <span class="badge ${cls}">${txt}</span>`, `
+      <dl class="kv">
+        <dt>服务地址</dt><dd>${esc(t.address)}</dd>
+        <dt>联系电话</dt><dd class="num">${maskPhone(t.phone)}</dd>
+        <dt>服务项目</dt><dd>${esc(svc(t.service).label)}</dd>
+        <dt>上门时间</dt><dd class="num">${label(t.day)} ${t.slot}</dd>
+        <dt>渠道订单</dt><dd class="num">${esc(t.channel)} ${esc(t.orderNo)}</dd>
+        ${t.zr ? `<dt>自如订单</dt><dd><span class="order-no">${t.zr}</span></dd>` : ''}
+      </dl>
+      <div class="section-title">处理记录</div>
+      <ol class="timeline">${events.map(ev => `<li><time>${clock(ev.t)}</time><span>${esc(ev.text)}</span></li>`).join('')}</ol>`);
+  }
+
+  function openHandle(t) {
+    if (t.status === 'full') {
+      const alts = t.alternatives && t.alternatives.length ? t.alternatives : svc(t.service).slots.filter(x => x !== t.slot && !isFull(t.day, x, t.service)).slice(0, 4);
+      openDialog('原时段已约满', `
+        <p>${esc(t.community)} 在 ${label(t.day)} ${t.slot} 已约满，这单没有付款。和客户确认后，选一个新时段重新下单：</p>
+        <div class="chips">${alts.map(x => `<button type="button" class="chip num" data-resched="${x}">${x}</button>`).join('')}</div>
+        <div class="actions"><button type="button" class="button slim" data-cancel-task>客户不约了，取消任务</button></div>`);
+      $('#dlgContent').onclick = e => {
+        const b = e.target.closest('[data-resched]');
+        if (b) { const old = t.slot; t.slot = b.dataset.resched; t.status = 'queued'; t.fresh = true; log(t, `客服改约 ${old} → ${t.slot}，重新下单`); dlg.close(); renderTasks(); run(t, { resumed: true }); toast(`${t.id} 已改约 ${t.slot}，重新下单`); }
+        if (e.target.closest('[data-cancel-task]')) { t.status = 'cancel'; log(t, '客服取消任务'); dlg.close(); renderTasks(); }
+      };
+    } else if (t.status === 'addr') {
+      openDialog('请确认客户的小区', `
+        <p>「${esc(t.community)}」匹配到两个地址，系统不会自己猜。请和客户核对后选择：</p>
+        <div class="choice">${t.candidates.map(([n, part], i) => `<button type="button" data-choose="${i}">${esc(n)}（${part}）<small>${esc(t.city)} · 楼栋按客户填写的地址</small></button>`).join('')}</div>`);
+      $('#dlgContent').onclick = e => {
+        const b = e.target.closest('[data-choose]'); if (!b) return;
+        const [n, part] = t.candidates[+b.dataset.choose];
+        t.community = `${n}（${part}）`; t.status = 'queued'; t.fresh = true; log(t, `客服确认小区：${t.community}，继续下单`);
+        dlg.close(); renderTasks(); run(t, { resumed: true }); toast(`${t.id} 已确认小区，继续下单`);
+      };
+    }
+  }
+
+  renderForm();
+  renderTasks();
+})();
+</script>
+
+</body>
+</html>
